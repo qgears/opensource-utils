@@ -62,6 +62,14 @@ typedef struct {
     uint32_t wrapMode;
     uint32_t hAlign;
     uint32_t vAlign;
+    /**
+     * The top left corner of the clip rectangle
+     */
+    T_IPoint clip_low;
+    /**
+     * The bottom right corner of the clip rectangle
+     */
+    T_IPoint clip_high;
 } T_RenderData;
 
 typedef struct {
@@ -268,6 +276,19 @@ T_SizeInt qls_renderTextPrivate(T_ErrorHandler* errorHandler, uint64_t surfaceHa
             rData.wrapMode = wrapMode;
             rData.hAlign = hAlign;
             rData.vAlign = vAlign;
+
+            if (clip) {
+            	rData.clip_low.x  = MAX(rData.minPen.x,0);
+            	rData.clip_low.y  = MAX(rData.minPen.y,0);
+            	rData.clip_high.x = MIN(rData.maxPen.x, surface->width);
+            	rData.clip_high.y = MIN(rData.maxPen.y, surface->height);
+            } else {
+            	rData.clip_low.x  = 0;
+            	rData.clip_low.y  = 0;
+            	rData.clip_high.x = surface->width;
+            	rData.clip_high.y = surface->height;
+            }
+
             if (rData.maxPen.y > rData.minPen.y && rData.maxPen.x > rData.minPen.x)
             {
                 qls_apply_font(errorHandler, &rData,0);
@@ -459,11 +480,11 @@ static inline void copy_rect(int32_t startx, int32_t starty, T_RenderData * rDat
         return;
     }
     uint32_t color = rData->color;
-    const int32_t hLimitx = MIN(rData->maxPen.x, surface->width);
-    const int32_t hLimity = MIN(rData->maxPen.y, surface->height);
+    int32_t lLimitx = rData->clip_low.x;
+    int32_t lLimity = rData->clip_low.y;
+    int32_t hLimitx = rData->clip_high.x;
+    int32_t hLimity = rData->clip_high.y;
 
-    const int32_t lLimitx = MAX(rData->minPen.x,0);
-    const int32_t lLimity = MAX(rData->minPen.y,0);
 
     int32_t min_src_x = 0;
     if (startx < lLimitx) {
@@ -563,17 +584,15 @@ static inline void render_underline_opt(T_ErrorHandler* eh, const T_RenderData* 
 static inline void render_underline(T_ErrorHandler* eh, const T_RenderData* r, T_SurfaceData* surface, SCHRIFT_F64 peny, SCHRIFT_F64 penstartx, SCHRIFT_F64 penendx) {
     if (r != NULL /*&& ignoring r->fontSettings->isUnderline*/ && surface != NULL && surface->data != NULL) {
         const int32_t y = SCHRIFT_F64_ceil_to_int(peny); //TODO consider nextafterf before ceil_to_int
-        int32_t lLimity = MAX(0,r->minPen.y);
-        int32_t lLimitX = MAX(0,r->minPen.x);
-
-        int32_t hLimity = MIN(surface->height,r->maxPen.y);
-        int32_t hLimitX = MIN(surface->width ,r->maxPen.x);
-
+        int32_t lLimitx = r->clip_low.x;
+		int32_t lLimity = r->clip_low.y;
+		int32_t hLimitx = r->clip_high.x;
+		int32_t hLimity = r->clip_high.y;
 
         if (lLimity <= y && y < hLimity) {
 
-            const int32_t x0 = MAX(lLimitX, SCHRIFT_F64_floor_to_int(penstartx)); // floor to int: pen positions in [0,1) point to pixel[0]
-            const int32_t xmax = MIN(SCHRIFT_F64_floor_to_int(penendx), hLimitX); // exclusive
+            const int32_t x0 = MAX(lLimitx, SCHRIFT_F64_floor_to_int(penstartx)); // floor to int: pen positions in [0,1) point to pixel[0]
+            const int32_t xmax = MIN(SCHRIFT_F64_floor_to_int(penendx), hLimitx); // exclusive
 
             //XXX keep code in synch with copy_rectangle(...)
             uint32_t* surfaceData4 = (uint32_t *)surface->data;

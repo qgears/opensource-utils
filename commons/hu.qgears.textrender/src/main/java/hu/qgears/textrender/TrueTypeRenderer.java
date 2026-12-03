@@ -64,6 +64,9 @@ public class TrueTypeRenderer {
 	}
 	
 	public SizeInt renderText(int x, int y, int w, int h, NativeImage image, TextParameters params, boolean clear) {
+		return renderText(x, y, w, h, image, params, clear, true);
+	}
+	public SizeInt renderText(int x, int y, int w, int h, NativeImage image, TextParameters params, boolean clear,boolean clip) {
 		Objects.requireNonNull(image, "image");
 		validateParams(params);
 		Objects.requireNonNull(params.c, "params.c");
@@ -83,7 +86,7 @@ public class TrueTypeRenderer {
 					params.vAlign,
 					x,y,w,h,
 					c[0],c[1],c[2],c[3],
-					true
+					clip
 					,params.wrapMode);
 		
 		} catch (Exception e) {
