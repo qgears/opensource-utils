@@ -59,6 +59,10 @@
 #define Y_CHANGE_IS_ZERO           0x20
 #define Y_CHANGE_IS_POSITIVE       0x20
 
+/* Return value of glyph_bbox() for a zero width or zero height bounding box:
+ * valid font data, but the glyph has no visible area. */
+#define GLYPH_BBOX_EMPTY           1
+
 #define OFFSETS_ARE_LARGE          0x001
 #define ACTUAL_XY_OFFSETS          0x002
 #define GOT_A_SINGLE_SCALE         0x008
@@ -272,6 +276,7 @@ sft_gmetrics(const SFT *sft, SFT_Glyph glyph, SFT_GMetrics *metrics)
 	SCHRIFT_F64 xScale = SCHRIFT_F64_div(sft->xScale , SCHRIFT_F64_from_s32(sft->font->unitsPerEm));
 	uint_fast32_t outline;
 	int bbox[4];
+	int rc = 0;
 
 	memset(metrics, 0, sizeof *metrics);
 
@@ -284,8 +289,12 @@ sft_gmetrics(const SFT *sft, SFT_Glyph glyph, SFT_GMetrics *metrics)
 		return -1;
 	if (!outline)
 		return 0;
-	if (glyph_bbox(sft, outline, bbox) < 0)
+	rc = glyph_bbox(sft, outline, bbox);
+	if (rc < 0)
 		return -1;
+	if (rc == GLYPH_BBOX_EMPTY)
+		/* Same as a glyph without outline: advance only, minWidth = minHeight = 0. */
+		return 0;
 	metrics->minWidth  = bbox[2] - bbox[0] + 1;
 	metrics->minHeight = bbox[3] - bbox[1] + 1;
 	metrics->yOffset   = sft->flags & SFT_DOWNWARD_Y ? -bbox[3] : bbox[1];
@@ -366,13 +375,18 @@ sft_render(const SFT *sft, SFT_Glyph glyph, SFT_Image image)
 	SCHRIFT_F64 transform[6];
 	int bbox[4];
 	Outline outl;
+	int rc = 0;
 
 	if (outline_offset(sft->font, glyph, &outline) < 0)
 		return -1;
 	if (!outline)
 		return 0;
-	if (glyph_bbox(sft, outline, bbox) < 0)
+	rc = glyph_bbox(sft, outline, bbox);
+	if (rc < 0)
 		return -1;
+	if (rc == GLYPH_BBOX_EMPTY)
+		/* Nothing to draw. */
+		return 0;
 	/* Set up the transformation matrix such that
 	 * the transformed bounding boxes min corner lines
 	 * up with the (0, 0) point. */
@@ -1012,8 +1026,13 @@ glyph_bbox(const SFT *sft, uint_fast32_t outline, int box[4])
 	box[1] = geti16(sft->font, outline + 4);
 	box[2] = geti16(sft->font, outline + 6);
 	box[3] = geti16(sft->font, outline + 8);
-	if (box[2] <= box[0] || box[3] <= box[1])
+	/* Negative size: broken font. */
+	if (box[2] < box[0] || box[3] < box[1])
 		return -1;
+	/* Zero width or height: valid font data (e.g. a space-like composite
+	 * glyph), but there is nothing to render. */
+	if (box[2] == box[0] || box[3] == box[1])
+		return GLYPH_BBOX_EMPTY;
 	/* Transform the bounding box into SFT coordinate space. */
 	xScale = SCHRIFT_F64_div(sft->xScale , SCHRIFT_F64_from_s32(sft->font->unitsPerEm));
 	yScale = SCHRIFT_F64_div(sft->yScale , SCHRIFT_F64_from_s32(sft->font->unitsPerEm));
