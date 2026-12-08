@@ -801,9 +801,17 @@ cmap_fmt4(SFT_Font *font, uint_fast32_t table, SFT_UChar charCode, SFT_Glyph *gl
 	 * the highest codes in the segments. */
 	segPtr = csearch(key, font->memory + endCodes, segCountX2 / 2, 2, cmpu16);
 	segIdxX2 = (uint_fast32_t) (segPtr - (font->memory + endCodes));
-	/* Look up segment info from the arrays & short circuit if the spec requires. */
-	if ((startCode = getu16(font, startCodes + segIdxX2)) > shortCode)
+	/* csearch() returns the last segment if no endCode is >= shortCode
+	 * (e.g. the terminating 0xFFFF segment is missing): not covered. */
+	if (getu16(font, endCodes + segIdxX2) < shortCode) {
+		*glyph = 0;
 		return 0;
+	}
+	/* Look up segment info from the arrays & short circuit if the spec requires. */
+	if ((startCode = getu16(font, startCodes + segIdxX2)) > shortCode) {
+		*glyph = 0;
+		return 0;
+	}
 	idDelta = getu16(font, idDeltas + segIdxX2);
 	if (!(idRangeOffset = getu16(font, idRangeOffsets + segIdxX2))) {
 		/* Intentional integer under- and overflow. */
