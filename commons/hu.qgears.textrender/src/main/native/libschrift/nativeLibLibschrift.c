@@ -777,9 +777,21 @@ static inline void advancePen(
 	 }
      gmtx.advanceWidth = SCHRIFT_F64_ceil_to_Zper0x1p8(gmtx.advanceWidth); //other properties' precision OK
 
+	 /* pen.x = W + f, f was passed to libschrift as xOffset.
+	  * Bitmap column 0 is at bbox[0] = floor(xMin*scale + f) relative to W.
+	  * leftSideBearing = lsb*scale + f (already contains f), so floor(leftSideBearing) == bbox[0].
+	  * Must be floor (not trunc): negative bearings (e.g. 'j') round towards -inf like libschrift does.
+	  * leftSideBearing only positions the bitmap, it is NOT added to the pen (advanceWidth contains it). */
+	 const int32_t screenX = wholePart(pen->x) + SCHRIFT_F64_floor_to_int(gmtx.leftSideBearing); // precision OK
+	 const int32_t screenY = wholePart(pen->y) + gmtx.yOffset;
+
 	 //NOTE: sft->xOffset is read by sft_gmetrics
 	 //glyphs without outline (e.g. space) have 0 area: nothing to render
-	 if (surface != NULL && gmtx.minWidth > 0 && gmtx.minHeight > 0)
+	 if (surface != NULL && gmtx.minWidth > 0 && gmtx.minHeight > 0
+			&& rData->clip_low.x < (screenX + gmtx.minWidth)
+			&& screenX < rData->clip_high.x
+			&& rData->clip_low.y < (screenY + gmtx.minHeight)
+			&& screenY < rData->clip_high.y)
 	 {
 		 //this is the real renderer stuff. Skip this in case of layout info calculation
 		SFT_Image img = {
@@ -805,14 +817,6 @@ static inline void advancePen(
 			return;
 		}
 
-		/* pen.x = W + f, f was passed to libschrift as xOffset.
-		 * Bitmap column 0 is at bbox[0] = floor(xMin*scale + f) relative to W.
-		 * leftSideBearing = lsb*scale + f (already contains f), so floor(leftSideBearing) == bbox[0].
-		 * Must be floor (not trunc): negative bearings (e.g. 'j') round towards -inf like libschrift does.
-		 * leftSideBearing only positions the bitmap, it is NOT added to the pen (advanceWidth contains it). */
-		const int32_t screenX = wholePart(pen->x)
-				+ SCHRIFT_F64_floor_to_int(gmtx.leftSideBearing); //precision OK
-		const int32_t screenY = wholePart(pen->y) + gmtx.yOffset;
 		copy_rect(screenX, screenY, rData, surface, &img);
 		QLS_STACK_FREE(pixels);
 	}
