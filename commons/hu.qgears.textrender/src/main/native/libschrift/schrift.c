@@ -843,11 +843,17 @@ cmap_fmt6(SFT_Font *font, uint_fast32_t table, SFT_UChar charCode, SFT_Glyph *gl
 	entryCount = getu16(font, table + 2);
 	if (!is_safe_offset(font, table, 4 + 2 * entryCount))
 		return -1;
-	if (charCode < firstCode)
-		return -1;
+	/* Codepoint outside of [firstCode, firstCode + entryCount): the font has
+	 * no glyph for it, this is not an error. */
+	if (charCode < firstCode) {
+		*glyph = 0;
+		return 0;
+	}
 	charCode -= firstCode;
-	if (!(charCode < entryCount))
-		return -1;
+	if (!(charCode < entryCount)) {
+		*glyph = 0;
+		return 0;
+	}
 	*glyph = getu16(font, table + 4 + 2 * charCode);
 	return 0;
 }
