@@ -865,9 +865,9 @@ static inline void prescanLine(T_ErrorHandler* eh, T_RenderData* rData, UTF16_Re
 	ret.lMetrics = rData->lineMetrics;
 	T_DPoint pen = {0,0};
 	uint32_t codepoint = 0;
-	const uint16_t* lastSpace = NULL;
-	SCHRIFT_F64 widthAtLastSpace = SCHRIFT_F64_from_s32(0);
-	SFT_LMetrics metricsAtLastSpace = ret.lMetrics;
+	const uint16_t* lastWordBreakOpportunity = NULL;
+	SCHRIFT_F64 widthAtWordBreakOpportunity = SCHRIFT_F64_from_s32(0);
+	SFT_LMetrics metricsAtWordBreakOpportunity = ret.lMetrics;
 	uint32_t prevGBCodepoint = 0;
 	while (reader-> pos < reader->end) {
 		//position in front of `codepoint`, so a codepoint that does not belong to this line can be excluded
@@ -882,11 +882,11 @@ static inline void prescanLine(T_ErrorHandler* eh, T_RenderData* rData, UTF16_Re
         	continue;
         }
         if (ctypeIsSpace(codepoint)){
-        	lastSpace = charStart;
-        	//pen is still in front of the space
-        	widthAtLastSpace = pen.x;
-        	metricsAtLastSpace = ret.lMetrics;
-        }
+			lastWordBreakOpportunity = charStart;
+			// pen is still in front of the space
+			widthAtWordBreakOpportunity = pen.x;
+			metricsAtWordBreakOpportunity = ret.lMetrics;
+		}
 
 		if (ctypeIsGraphemeBase(codepoint)) {
 			advancePen(eh, rData, prevGBCodepoint, codepoint, &pen, NULL, SCHRIFT_F64_from_s32(0));
@@ -897,13 +897,13 @@ static inline void prescanLine(T_ErrorHandler* eh, T_RenderData* rData, UTF16_Re
 
 		if (SCHRIFT_F64_compare_lt(availableWidth, pen.x)) {
         	//current character does not fit into line
-        	if (wrapword && lastSpace != NULL) {
-        		ret.lineEnd = lastSpace;
-        		ret.width = widthAtLastSpace;
-        		//store line metrics, at the possible wrap point
-        		ret.lMetrics = metricsAtLastSpace;
-        		//we can wrap on last word
-        		break;
+			if (wrapword && lastWordBreakOpportunity != NULL) {
+				ret.lineEnd = lastWordBreakOpportunity;
+				ret.width = widthAtWordBreakOpportunity;
+				//store line metrics, at the possible wrap point
+				ret.lMetrics = metricsAtWordBreakOpportunity;
+				//we can wrap on last word
+				break;
         	} else if (wrapchar && charStart != ret.lineStart) {
         		//we can wrap on char boundary, but never produce an empty line
         		ret.lineEnd =  charStart;
