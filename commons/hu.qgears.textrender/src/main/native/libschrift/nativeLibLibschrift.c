@@ -110,6 +110,8 @@ enum { VALIGN_TOP, VALIGN_MIDDLE, VALIGN_BOTTOM };
 #define CP_MEDIUM_MATHEMATICAL_SPACE 0x205F
 #define CP_IDEOGRAPHIC_SPACE 0x3000
 
+#define CP_SOFT_HYPHEN 0x00AD
+
 #define MIN(a,b) ((a) < (b) ? (a) : (b))
 #define MAX(a,b) ((a) > (b) ? (a) : (b))
 #define LIMIT(x,min,max) ((x) < (min) ? (min) : ((x) > (max) ? (max) : (x)))
@@ -751,7 +753,13 @@ static inline bool qlsHasWordBreakOpportunityBefore(uint32_t c) {
 	}
 }
 static inline bool qlsHasWordBreakOpportunityAfter(uint32_t c) {
-	return '-' == c;
+	switch (c) {
+		case '-':
+		case CP_SOFT_HYPHEN:
+			return true;
+		default:
+			return false;
+	}
 }
 
 /** floor(d): rounds towards -inf, consistent with libschrift's bbox rounding */
