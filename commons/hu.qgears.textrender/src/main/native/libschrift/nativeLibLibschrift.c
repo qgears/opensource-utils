@@ -882,9 +882,6 @@ static inline void prescanLine(T_ErrorHandler* eh, T_RenderData* rData, UTF16_Re
         	continue;
         }
         if (ctypeIsSpace(codepoint)){
-			if (codepoint == ' ') {
-				ret.nVariableWidthSpaces++;
-			}
         	lastSpace = charStart;
         	//pen is still in front of the space
         	widthAtLastSpace = pen.x;
@@ -902,9 +899,6 @@ static inline void prescanLine(T_ErrorHandler* eh, T_RenderData* rData, UTF16_Re
         	//current character does not fit into line
         	if (wrapword && lastSpace != NULL) {
         		ret.lineEnd = lastSpace;
-				if (*lastSpace == ' ') {
-				ret.nVariableWidthSpaces--;   // the break space is not part of the line
-				}
         		ret.width = widthAtLastSpace;
         		//store line metrics, at the possible wrap point
         		ret.lMetrics = metricsAtLastSpace;
@@ -913,11 +907,7 @@ static inline void prescanLine(T_ErrorHandler* eh, T_RenderData* rData, UTF16_Re
         	} else if (wrapchar && charStart != ret.lineStart) {
         		//we can wrap on char boundary, but never produce an empty line
         		ret.lineEnd =  charStart;
-			if (charStart == lastSpace && *lastSpace == ' ') {
-        			//can happen in case of WRAP_CHAR
-				ret.nVariableWidthSpaces--;   // the break space is not part of the line
-        		}
-        		break;
+				break;
          	} else {
          		//wrap is not allowed, advance until next line break possibility
          	}
@@ -937,6 +927,17 @@ static inline void prescanLine(T_ErrorHandler* eh, T_RenderData* rData, UTF16_Re
 	//ret.lineEnd is the break point; skip this line's trailing whitespace and hard wrap
 	//reset the reader to lineEnd
 	reader->pos = ret.lineEnd;
+
+	/* count variable width spaces */ {
+		UTF16_Reader rereader = *reader;
+		rereader.pos = outResult->lineStart; // filled out at the start of the function
+		for (int32_t i = 0; i < 0x800 && rereader.pos < ret.lineEnd; ++i) {
+			if (' ' == *rereader.pos) {
+				ret.nVariableWidthSpaces += 1;
+			}
+			utf16_read_codepoint(&rereader);
+		}
+	}
 
 	//drop trailing spaces; the next line's leading spaces are kept
 	//peeked, not read: a consuming read would also swallow the first non-space
