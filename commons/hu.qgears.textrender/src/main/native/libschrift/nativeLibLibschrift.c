@@ -168,6 +168,8 @@ static inline bool ctypeIsLineEnding(uint32_t c);
 static inline bool ctypeIsSpace(uint32_t c);
 static inline bool ctypeIsGraphical(uint32_t c);
 static inline bool ctypeIsGraphemeBase(uint32_t c);
+static inline bool qlsHasWordBreakOpportunityBefore(uint32_t c);
+static inline bool qlsHasWordBreakOpportunityAfter(uint32_t c);
 static inline int32_t wholePart(SCHRIFT_F64 d);
 static inline SCHRIFT_F64 fractionalPart(SCHRIFT_F64 d);
 static inline int32_t renderData_GetWidth(T_RenderData* r);
@@ -726,6 +728,21 @@ static inline bool ctypeIsGraphemeBase(uint32_t c) {
 	}
 }
 
+static inline bool qlsHasWordBreakOpportunityBefore(uint32_t c) {
+	switch (c) {
+		case ' ':
+		case CP_ZERO_WIDTH_SPACE: {
+			return true;
+		}
+		default: {
+			return false;
+		}
+	}
+}
+static inline bool qlsHasWordBreakOpportunityAfter(uint32_t c) {
+	return '-' == c;
+}
+
 /** floor(d): rounds towards -inf, consistent with libschrift's bbox rounding */
 static inline int32_t wholePart(SCHRIFT_F64 d) {
     return SCHRIFT_F64_floor_to_int(d);
@@ -881,7 +898,7 @@ static inline void prescanLine(T_ErrorHandler* eh, T_RenderData* rData, UTF16_Re
         	//does not advance the pen in layoutAndRender either
         	continue;
         }
-        if (ctypeIsSpace(codepoint)){
+		if (qlsHasWordBreakOpportunityBefore(codepoint)) {
 			lastWordBreakOpportunity = charStart;
 			// pen is still in front of the space
 			widthAtWordBreakOpportunity = pen.x;
@@ -918,6 +935,13 @@ static inline void prescanLine(T_ErrorHandler* eh, T_RenderData* rData, UTF16_Re
 		if (SCHRIFT_F64_compare_lt(h1, h2)) {
 			ret.lMetrics = rData->lineMetrics;
 		}
+
+		if (qlsHasWordBreakOpportunityAfter(codepoint)) {
+			lastWordBreakOpportunity = reader->pos;
+			widthAtWordBreakOpportunity = pen.x;
+			metricsAtWordBreakOpportunity = ret.lMetrics;
+		}
+
 		if (ctypeIsGraphemeBase(codepoint)) {
 			prevGBCodepoint = codepoint;
 		}
