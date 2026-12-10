@@ -675,6 +675,10 @@ static T_SurfaceData* qls_get_surfacedata(uint64_t id) {
 
 static inline SFT_Glyph qls_lookup(T_ErrorHandler* eh, T_RenderData* rData, uint32_t codepoint)
 {
+	if (codepoint == CP_NON_BREAKING_SPACE) {
+		codepoint = ' ';
+	}
+
 	SFT_Glyph glyph = 0;
 	SFT* sft = &rData->sft;
 	T_FontSettings* fontSettings = rData->fontSettings;
