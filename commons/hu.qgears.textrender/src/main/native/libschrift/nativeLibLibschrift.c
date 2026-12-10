@@ -102,6 +102,13 @@ enum { VALIGN_TOP, VALIGN_MIDDLE, VALIGN_BOTTOM };
 
 #define CP_COMBINING_LOW_LINE 0x332u
 #define CP_ZERO_WIDTH_SPACE 0x200Bu
+#define CP_NON_BREAKING_SPACE 0x00A0
+#define CP_OGHAM_SPACE_MARK 0x1680
+#define CP_EN_QUAD 0x2000
+#define CP_HAIR_SPACE 0x200A
+#define CP_NARROW_NO_BREAK_SPACE 0x202F
+#define CP_MEDIUM_MATHEMATICAL_SPACE 0x205F
+#define CP_IDEOGRAPHIC_SPACE 0x3000
 
 #define MIN(a,b) ((a) < (b) ? (a) : (b))
 #define MAX(a,b) ((a) > (b) ? (a) : (b))
@@ -710,9 +717,15 @@ static inline bool ctypeIsSpace(uint32_t c) {
 	switch (c) {
 		case ' ':
 		case CP_ZERO_WIDTH_SPACE:
+		case CP_NON_BREAKING_SPACE:
+		case CP_OGHAM_SPACE_MARK:
+		case CP_NARROW_NO_BREAK_SPACE:
+		case CP_MEDIUM_MATHEMATICAL_SPACE:
+		case CP_IDEOGRAPHIC_SPACE:
 			return true;
 		default:
-			return false;
+			//the start of the General Punctuation Unicode Block: all spaces
+			return (CP_EN_QUAD <= c && c <= CP_HAIR_SPACE);
 	}
 }
 static inline bool ctypeIsGraphical(uint32_t c) {
@@ -730,13 +743,11 @@ static inline bool ctypeIsGraphemeBase(uint32_t c) {
 
 static inline bool qlsHasWordBreakOpportunityBefore(uint32_t c) {
 	switch (c) {
-		case ' ':
-		case CP_ZERO_WIDTH_SPACE: {
-			return true;
-		}
-		default: {
+		case CP_NON_BREAKING_SPACE:
+		case CP_NARROW_NO_BREAK_SPACE:
 			return false;
-		}
+		default:
+			return ctypeIsSpace(c);
 	}
 }
 static inline bool qlsHasWordBreakOpportunityAfter(uint32_t c) {
