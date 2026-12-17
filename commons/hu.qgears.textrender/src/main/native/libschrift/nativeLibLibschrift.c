@@ -101,6 +101,9 @@ enum { HALIGN_LEFT, HALIGN_CENTER, HALIGN_RIGHT, HALIGN_JUSTIFY }; //TODO single
 enum { VALIGN_TOP, VALIGN_MIDDLE, VALIGN_BOTTOM };
 
 #define CP_COMBINING_LOW_LINE 0x332u
+
+#define CP_ZERO_WIDTH_NO_BREAK_SPACE 0xFEFFu
+
 #define CP_ZERO_WIDTH_SPACE 0x200Bu
 #define CP_NON_BREAKING_SPACE 0x00A0
 #define CP_OGHAM_SPACE_MARK 0x1680
@@ -735,12 +738,14 @@ static inline bool ctypeIsSpace(uint32_t c) {
 	}
 }
 static inline bool ctypeIsGraphical(uint32_t c) {
-    return !ctypeIsSpace(c) && !ctypeIsLineEnding(c);
+    return !ctypeIsSpace(c) && !ctypeIsLineEnding(c) && c != CP_SOFT_HYPHEN;
 }
 static inline bool ctypeIsGraphemeBase(uint32_t c) {
 	switch(c) {
 		case CP_COMBINING_LOW_LINE:
 		case CP_ZERO_WIDTH_SPACE:
+		case CP_ZERO_WIDTH_NO_BREAK_SPACE:
+		case CP_SOFT_HYPHEN:
 			return false;
 		default:
 			return !ctypeIsLineEnding(c);
@@ -1161,23 +1166,22 @@ static inline T_SizeInt layoutAndRender(T_ErrorHandler* eh, T_RenderData* r, con
                     render_underline(eh, r, surface, pen.y, charStartX, charEndX);
                     break;
                 }
-				case CP_ZERO_WIDTH_SPACE: {
-					break; //could be a missing glyph
+				default: {
+					if (/*TODO: isPrintable vs isGraphemeBase*/ ctypeIsGraphemeBase(codepoint)) {
+						charStartX = pen.x; // TODO we should probably take the position AFTER we have added letter spacing
+						advancePen(eh, r, lastCodepoint, codepoint, &pen, surface, spaceJustification);
+						if (eh->code != QLS_ERROR_OK) {
+							return (T_SizeInt){0, 0};
+						}
+						charEndX = pen.x;
+						lastCodepoint = codepoint;
+					}
+					break;
 				}
-                default: {
-                    charStartX = pen.x; //TODO we should probably take the position AFTER we have added letter spacing
-                    advancePen(eh, r, lastCodepoint, codepoint, &pen, surface, spaceJustification);
-                    if (eh->code != QLS_ERROR_OK){
-                        return (T_SizeInt) {0, 0};
-                    }
-                    charEndX = pen.x;
-                    lastCodepoint = codepoint;
-                    break;
-                }
-            }
-        }
+			}
+		}
 
-        render_underline_opt(eh, r, surface, pen.y, lineStartX, pen.x);
+		render_underline_opt(eh, r, surface, pen.y, lineStartX, pen.x);
 
         iLine += 1;
         reader.pos = lineData.nextLineStart;
